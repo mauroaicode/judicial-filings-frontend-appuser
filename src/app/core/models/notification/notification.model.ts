@@ -10,6 +10,10 @@ export interface NotificationData {
     task_title?: string;
     process_id?: string;
     process_number?: string;
+    reason?: string;
+    reason_label?: string;
+    lawyer_role?: string;
+    requires_details?: boolean;
     days_elapsed?: number;
     urgency_level?: string;
     urgency_label?: string;
@@ -21,6 +25,14 @@ export interface NotificationData {
     /** Filename of the notified document (useful for viewer title before history loads) */
     original_filename?: string;
     filename?: string;
+}
+
+export interface ManualRegistrationDetailsRequiredPayload {
+    process_number: string;
+    reason?: string;
+    reason_label?: string;
+    lawyer_role?: string;
+    description?: string;
 }
 
 /**
