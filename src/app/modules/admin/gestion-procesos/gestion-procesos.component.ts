@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ProcessNumberPipe } from '@app/shared/pipes/process-number.pipe';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, ParamMap } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ProcessAlertTooltipComponent } from '@app/shared/components/process-alert-tooltip/process-alert-tooltip.component';
@@ -294,6 +294,24 @@ export class GestionProcesosComponent {
         console.log('Refreshing process list because of a notification...');
         this.loadProcesses(this.pagination()?.current_page || 1, this.pagination()?.per_page || 20);
       });
+
+    this._notificationService.manualRegistrationDetailsRequired$
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe((payload) => {
+        this._openManualRegistrationDetails({
+          message: payload.description ?? '',
+          status: 'manual_registration_required',
+          reason: payload.reason,
+          reason_label: payload.reason_label,
+          process_number: payload.process_number,
+          lawyer_role: payload.lawyer_role,
+          requires_details: true,
+        });
+      });
+
+    this._activatedRoute.queryParamMap
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe((params) => this._openManualRegistrationFromQuery(params));
 
     // Suspension completed (or other views) → soft-update matching row status
     this._processRefresh.refreshed$
@@ -625,6 +643,34 @@ export class GestionProcesosComponent {
       lawyer_role: response.lawyer_role || lawyerRole,
     });
     this.isManualRegistrationDetailsOpen.set(true);
+  }
+
+  private _openManualRegistrationFromQuery(params: ParamMap): void {
+    const processNumber = params.get('manual_process_number');
+    if (params.get('manual_registration') !== '1' || !processNumber) {
+      return;
+    }
+
+    this._openManualRegistrationDetails({
+      message: '',
+      status: 'manual_registration_required',
+      reason: params.get('manual_reason') ?? undefined,
+      process_number: processNumber,
+      lawyer_role: params.get('manual_lawyer_role') ?? undefined,
+      requires_details: true,
+    });
+
+    this._router.navigate([], {
+      relativeTo: this._activatedRoute,
+      queryParams: {
+        manual_registration: null,
+        manual_process_number: null,
+        manual_reason: null,
+        manual_lawyer_role: null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   closeManualRegistrationDetails(): void {

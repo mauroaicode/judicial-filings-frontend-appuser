@@ -125,6 +125,10 @@ export class NotificationBellComponent implements OnInit {
         // Radicado importado: data.id (o process_id) = UUID del proceso → /gestion-procesos/{id}
         'process-imported': (item) => this._resolveProcessNavigation(item),
         'process_imported': (item) => this._resolveProcessNavigation(item),
+        'manual-registration-details-required': (item) =>
+          this._resolveManualRegistrationDetailsNavigation(item),
+        'ManualRegistrationDetailsRequired': (item) =>
+          this._resolveManualRegistrationDetailsNavigation(item),
         'task-reminder': (item) => this._resolveTaskNavigation(item),
         'task_reminder': (item) => this._resolveTaskNavigation(item),
         'task-urgency': (item) => this._resolveTaskNavigation(item),
@@ -181,6 +185,31 @@ export class NotificationBellComponent implements OnInit {
 
       return {
         commands: ['/gestion-procesos', processId],
+        queryParams,
+      };
+    }
+
+    private _resolveManualRegistrationDetailsNavigation(
+      notification: AppNotification
+    ): { commands: string[]; queryParams?: Record<string, string> } | null {
+      const processNumber = notification.data?.process_number ?? notification.data?.id;
+      if (!processNumber) {
+        return { commands: ['/gestion-procesos'] };
+      }
+
+      const queryParams: Record<string, string> = {
+        manual_registration: '1',
+        manual_process_number: processNumber,
+      };
+      if (notification.data?.reason) {
+        queryParams['manual_reason'] = notification.data.reason;
+      }
+      if (notification.data?.lawyer_role) {
+        queryParams['manual_lawyer_role'] = notification.data.lawyer_role;
+      }
+
+      return {
+        commands: ['/gestion-procesos'],
         queryParams,
       };
     }

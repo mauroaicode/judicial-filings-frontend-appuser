@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, Subject, catchError, of, tap } from 'rxjs';
 import { environment } from '@app/core/config/environment.config';
-import { AppNotification, NotificationResponse, UnreadCountResponse } from '@app/core/models/notification/notification.model';
+import { AppNotification, ManualRegistrationDetailsRequiredPayload, NotificationResponse, UnreadCountResponse } from '@app/core/models/notification/notification.model';
 
 @Injectable({
     providedIn: 'root'
@@ -18,6 +18,8 @@ export class NotificationService {
     // Events
     private _refreshProcesses$ = new Subject<void>();
     public readonly refreshProcesses$ = this._refreshProcesses$.asObservable();
+    private _manualRegistrationDetailsRequired$ = new Subject<ManualRegistrationDetailsRequiredPayload>();
+    public readonly manualRegistrationDetailsRequired$ = this._manualRegistrationDetailsRequired$.asObservable();
 
     public readonly notifications = this._notifications.asReadonly();
     public readonly unreadCount = this._unreadCount.asReadonly();
@@ -133,6 +135,10 @@ export class NotificationService {
                 status: status,
                 process_id: payload.process_id || payload.data?.process_id,
                 process_number: payload.process_number || payload.data?.process_number,
+                reason: payload.reason || payload.data?.reason,
+                reason_label: payload.reason_label || payload.data?.reason_label,
+                lawyer_role: payload.lawyer_role || payload.data?.lawyer_role,
+                requires_details: payload.requires_details ?? payload.data?.requires_details,
                 action_id: payload.action_id || payload.data?.action_id,
                 media_id: payload.media_id ?? payload.data?.media_id,
                 original_filename:
@@ -186,6 +192,21 @@ export class NotificationService {
                 console.log('[DEBUG] Refreshing frontend data...');
                 this._refreshProcesses$.next();
             }, 800);
+        }
+
+        const processNumber = payload.process_number || payload.data?.process_number;
+        const isManualDetailsRequired =
+            businessType === 'manual-registration-details-required' ||
+            broadcastType === 'ManualRegistrationDetailsRequired';
+
+        if (isManualDetailsRequired && processNumber) {
+            this._manualRegistrationDetailsRequired$.next({
+                process_number: processNumber,
+                reason: payload.reason || payload.data?.reason,
+                reason_label: payload.reason_label || payload.data?.reason_label,
+                lawyer_role: payload.lawyer_role || payload.data?.lawyer_role,
+                description: payload.description || payload.data?.description,
+            });
         }
     }
 }
