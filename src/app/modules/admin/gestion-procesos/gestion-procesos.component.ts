@@ -18,6 +18,7 @@ import { ProcessAlertTooltipComponent } from '@app/shared/components/process-ale
 import { ProcessService } from '@app/core/services/process/process.service';
 import { ProcessRefreshService } from '@app/core/services/process/process-refresh.service';
 import { ProcessQuotaService } from '@app/core/services/process/process-quota.service';
+import { ProcessExportTrackerService } from '@app/core/services/process/process-export-tracker.service';
 import { Process, ProcessInstance, ProcessFilter, ProcessResponseMeta, CreateProcessResponse, TrashProcessesResponse, isManualReviewResponse, isManualRegistrationRequiredResponse, CreateManualRegistrationRequestResponse } from '@app/core/models/process/process.model';
 import { DataTableColumn } from '@app/shared/components/data-table/data-table.component';
 import { DateRange } from '@app/shared/components/date-range-picker/date-range-picker.component';
@@ -34,6 +35,7 @@ import type { OrganizationNotificationRow } from '@app/core/models/notification/
 import { RoleSelectionModalComponent } from './components/role-selection-modal/role-selection-modal.component';
 import { ManualRegistrationRequestsModalComponent } from './components/manual-registration-requests-modal/manual-registration-requests-modal.component';
 import { ManualRegistrationDetailsModalComponent } from './components/manual-registration-details-modal/manual-registration-details-modal.component';
+import { ProcessExportModalComponent } from './components/process-export-modal/process-export-modal.component';
 import { AuthenticatedLayoutComponent } from '@app/layout/layouts/authenticated/authenticated.component';
 import { ConfirmationDialogComponent } from '@app/shared/components/confirmation-dialog/confirmation-dialog.component';
 import { ProcessManualSyncBadgeComponent } from '@app/shared/components/process-manual-sync-badge/process-manual-sync-badge.component';
@@ -60,6 +62,7 @@ import type { ProcessSemaphore } from '@app/core/models/process/process.model';
     ProcessManualSyncBadgeComponent,
     ManualRegistrationRequestsModalComponent,
     ManualRegistrationDetailsModalComponent,
+    ProcessExportModalComponent,
   ],
   templateUrl: './gestion-procesos.component.html',
   styleUrls: ['./gestion-procesos.component.scss'],
@@ -79,6 +82,7 @@ export class GestionProcesosComponent {
   protected readonly Array = Array;
   private _transloco = inject(TranslocoService);
   private _layout = inject(AuthenticatedLayoutComponent, { optional: true });
+  private _exportTracker = inject(ProcessExportTrackerService);
 
   readonly stats = this._dashboardService.stats;
   readonly statsLoading = this._dashboardService.isLoading;
@@ -139,6 +143,13 @@ export class GestionProcesosComponent {
   public toastVisible = signal(false);
   public toastType = signal<'success' | 'error' | 'info'>('success');
   public toastMessage = signal('');
+
+  readonly exportTracking = this._exportTracker.tracking;
+  readonly exportModalOpen = signal(false);
+  readonly exportModalTab = signal<'config' | 'history'>('config');
+  readonly exportFilters = signal<ProcessFilter>({});
+  readonly exportHighlightId = signal<string | null>(null);
+  readonly exportRequestId = signal(0);
 
   public deleteConfirmTitle = computed(() => {
     const mode = this.deleteMode();
@@ -284,6 +295,7 @@ export class GestionProcesosComponent {
     afterNextRender(() => this._layout?.syncPageTitleFromRouter());
 
     this._loadFiltersFromQueryParams();
+    this._openExportHistoryFromQuery(this._activatedRoute.snapshot.queryParamMap);
     this.loadProcesses();
     this._quotaService.loadQuota();
 
@@ -311,7 +323,10 @@ export class GestionProcesosComponent {
 
     this._activatedRoute.queryParamMap
       .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((params) => this._openManualRegistrationFromQuery(params));
+      .subscribe((params) => {
+        this._openManualRegistrationFromQuery(params);
+        this._openExportHistoryFromQuery(params);
+      });
 
     // Suspension completed (or other views) → soft-update matching row status
     this._processRefresh.refreshed$
@@ -629,6 +644,30 @@ export class GestionProcesosComponent {
 
   closeManualRegistrationModal(): void {
     this.isManualRegistrationModalOpen.set(false);
+  }
+
+  openExportModal(tab: 'config' | 'history', highlightId: string | null = null): void {
+    const { page: _page, per_page: _perPage, ...filters } = this._buildProcessFilters();
+    this.exportFilters.set(filters);
+    this.exportHighlightId.set(highlightId);
+    this.exportModalTab.set(tab);
+    this.exportRequestId.update((value) => value + 1);
+    this.exportModalOpen.set(true);
+  }
+
+  closeExportModal(): void {
+    this.exportModalOpen.set(false);
+  }
+
+  private _openExportHistoryFromQuery(params: ParamMap): void {
+    if (params.get('exports') !== '1') return;
+    this.openExportModal('history', params.get('export'));
+    this._router.navigate([], {
+      relativeTo: this._activatedRoute,
+      queryParams: { exports: null, export: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private _openManualRegistrationDetails(
