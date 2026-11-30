@@ -3,6 +3,8 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Observable, Subject, catchError, of, tap } from 'rxjs';
 import { environment } from '@app/core/config/environment.config';
 import { AppNotification, ManualRegistrationDetailsRequiredPayload, NotificationResponse, UnreadCountResponse } from '@app/core/models/notification/notification.model';
+import { AppUserProcessExportFinishedEvent } from '@app/core/models/process/process-export.model';
+import { parseProcessExportFinishedEvent } from '@app/core/utils/process-export.util';
 
 @Injectable({
     providedIn: 'root'
@@ -20,6 +22,8 @@ export class NotificationService {
     public readonly refreshProcesses$ = this._refreshProcesses$.asObservable();
     private _manualRegistrationDetailsRequired$ = new Subject<ManualRegistrationDetailsRequiredPayload>();
     public readonly manualRegistrationDetailsRequired$ = this._manualRegistrationDetailsRequired$.asObservable();
+    private _processExportFinished$ = new Subject<AppUserProcessExportFinishedEvent>();
+    public readonly processExportFinished$ = this._processExportFinished$.asObservable();
 
     public readonly notifications = this._notifications.asReadonly();
     public readonly unreadCount = this._unreadCount.asReadonly();
@@ -149,6 +153,13 @@ export class NotificationService {
                 filename: payload.filename || payload.data?.filename,
                 task_id: payload.task_id || payload.data?.task_id,
                 digest_id: payload.digest_id || payload.data?.digest_id,
+                export_id: payload.export_id || payload.data?.export_id,
+                row_count: payload.row_count ?? payload.data?.row_count,
+                action_row_count: payload.action_row_count ?? payload.data?.action_row_count,
+                downloadable: payload.downloadable ?? payload.data?.downloadable,
+                download_url: payload.download_url ?? payload.data?.download_url,
+                file_name: payload.file_name ?? payload.data?.file_name,
+                error_message: payload.error_message ?? payload.data?.error_message,
             },
             read_at: null,
             created_at: new Date().toISOString(),
@@ -207,6 +218,11 @@ export class NotificationService {
                 lawyer_role: payload.lawyer_role || payload.data?.lawyer_role,
                 description: payload.description || payload.data?.description,
             });
+        }
+
+        const exportEvent = parseProcessExportFinishedEvent(payload);
+        if (exportEvent && (exportEvent.status === 'completed' || exportEvent.status === 'failed')) {
+            this._processExportFinished$.next(exportEvent);
         }
     }
 }

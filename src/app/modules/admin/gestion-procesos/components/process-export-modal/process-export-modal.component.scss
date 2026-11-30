@@ -1,0 +1,18 @@
+:host-context([data-theme='dark']) .process-export-modal input[type='date'] {
+  color-scheme: dark;
+}
+
+:host-context([data-theme='light']) .process-export-modal input[type='date'] {
+  color-scheme: light;
+}
+
+.process-export-modal {
+  .tabs .tab {
+    color: color-mix(in srgb, var(--color-base-content) 72%, transparent);
+  }
+
+  .tabs .tab-active {
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
+  }
+}

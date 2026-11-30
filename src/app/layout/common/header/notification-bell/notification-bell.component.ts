@@ -139,6 +139,8 @@ export class NotificationBellComponent implements OnInit {
         'new-documents': (item) => this._resolveDocumentsNavigation(item),
         'new_documents': (item) => this._resolveDocumentsNavigation(item),
         'ActionDocumentsAvailable': (item) => this._resolveDocumentsNavigation(item),
+        'app-user-process-export-finished': (item) => this._resolveProcessExportNavigation(item),
+        'AppUserProcessExportFinished': (item) => this._resolveProcessExportNavigation(item),
       };
 
       const resolver = notificationType ? routeResolvers[notificationType] : null;
@@ -212,6 +214,15 @@ export class NotificationBellComponent implements OnInit {
         commands: ['/gestion-procesos'],
         queryParams,
       };
+    }
+
+    private _resolveProcessExportNavigation(
+      notification: AppNotification
+    ): { commands: string[]; queryParams?: Record<string, string> } {
+      const queryParams: Record<string, string> = { exports: '1' };
+      const exportId = notification.data?.export_id;
+      if (exportId) queryParams['export'] = exportId;
+      return { commands: ['/gestion-procesos'], queryParams };
     }
 
     private _resolveProcessNavigation(

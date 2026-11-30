@@ -25,6 +25,14 @@ export interface NotificationData {
     /** Filename of the notified document (useful for viewer title before history loads) */
     original_filename?: string;
     filename?: string;
+    /** Exportación Excel de procesos (`app-user-process-export-finished`). */
+    export_id?: string;
+    row_count?: number;
+    action_row_count?: number;
+    downloadable?: boolean;
+    download_url?: string | null;
+    file_name?: string | null;
+    error_message?: string | null;
 }
 
 export interface ManualRegistrationDetailsRequiredPayload {
