@@ -27,6 +27,7 @@ import {
   describeProcessExportFilters,
   readExportOptions,
   resolveExportFormat,
+  resolveExportMessage,
 } from '@app/core/utils/process-export.util';
 
 const PDF_PROCESS_LIMIT = 800;
@@ -136,7 +137,10 @@ export class ProcessExportModalComponent {
           this._tracker.pushToast({
             tone: 'info',
             title: this._transloco.translate('gestionProcesos.export.queuedTitle'),
-            message: response.message?.trim() || this._transloco.translate('gestionProcesos.export.queued'),
+            message: resolveExportMessage(
+              response.message,
+              this._transloco.translate('gestionProcesos.export.queued'),
+            ),
             durationMs: 6000,
           });
           this.closed.emit();
@@ -209,6 +213,18 @@ export class ProcessExportModalComponent {
     return format === 'pdf'
       ? 'gestionProcesos.export.formats.pdf.short'
       : 'gestionProcesos.export.formats.xlsx.short';
+  }
+
+  submitKey(format: AppUserProcessExportFormat): string {
+    return format === 'pdf'
+      ? 'gestionProcesos.export.submitPdf'
+      : 'gestionProcesos.export.submitXlsx';
+  }
+
+  downloadKey(format: AppUserProcessExportFormat): string {
+    return format === 'pdf'
+      ? 'gestionProcesos.export.downloadPdf'
+      : 'gestionProcesos.export.downloadXlsx';
   }
 
   formatBadgeClass(format: AppUserProcessExportFormat): string {
@@ -284,6 +300,6 @@ export class ProcessExportModalComponent {
         .find((message) => typeof message === 'string' && message.trim());
       if (first) return first;
     }
-    return body?.message?.trim() || fallback;
+    return resolveExportMessage(body?.message, fallback);
   }
 }

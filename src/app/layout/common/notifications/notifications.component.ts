@@ -7,7 +7,11 @@ import { WebsocketService } from '@app/core/services/websocket/websocket.service
 import { NotificationService } from '@app/core/services/notification/notification.service';
 import { AppUserProcessExportFormat } from '@app/core/models/process/process-export.model';
 import { ProcessExportTrackerService } from '@app/core/services/process/process-export-tracker.service';
-import { isProcessExportFinishedPayload, resolveExportFormat } from '@app/core/utils/process-export.util';
+import {
+    isProcessExportFinishedPayload,
+    resolveExportFormat,
+    resolveExportMessage,
+} from '@app/core/utils/process-export.util';
 
 interface Toast {
     id: string;
@@ -93,25 +97,24 @@ export class NotificationsComponent implements OnInit, OnDestroy {
             if (!this._exportTracker.claimToast(event.export_id, event.status)) return;
 
             const format = resolveExportFormat(event.format, event.file_name);
-            const formatLabel = this._transloco.translate(
-                format === 'pdf'
-                    ? 'gestionProcesos.export.formats.pdf.short'
-                    : 'gestionProcesos.export.formats.xlsx.short',
-            );
 
             if (event.status === 'completed') {
                 this._exportTracker.pushToast({
                     tone: 'success',
-                    title: this._transloco.translate('gestionProcesos.export.readyTitle', {
-                        format: formatLabel,
-                    }),
+                    title: this._transloco.translate(
+                        format === 'pdf'
+                            ? 'gestionProcesos.export.readyTitlePdf'
+                            : 'gestionProcesos.export.readyTitleXlsx',
+                    ),
                     message: this._transloco.translate('gestionProcesos.export.ready', {
                         processes: event.row_count ?? 0,
                     }),
                     actionLabel: event.downloadable
-                        ? this._transloco.translate('gestionProcesos.export.download', {
-                            format: formatLabel,
-                        })
+                        ? this._transloco.translate(
+                            format === 'pdf'
+                                ? 'gestionProcesos.export.downloadPdf'
+                                : 'gestionProcesos.export.downloadXlsx',
+                        )
                         : undefined,
                     action: event.downloadable ? 'download' : undefined,
                     exportId: event.export_id,
@@ -124,10 +127,15 @@ export class NotificationsComponent implements OnInit, OnDestroy {
 
             this._exportTracker.pushToast({
                 tone: 'error',
-                title: this._transloco.translate('gestionProcesos.export.failedTitle', {
-                    format: formatLabel,
-                }),
-                message: event.error_message?.trim() || this._transloco.translate('gestionProcesos.export.failed'),
+                title: this._transloco.translate(
+                    format === 'pdf'
+                        ? 'gestionProcesos.export.failedTitlePdf'
+                        : 'gestionProcesos.export.failedTitleXlsx',
+                ),
+                message: resolveExportMessage(
+                    event.error_message,
+                    this._transloco.translate('gestionProcesos.export.failed'),
+                ),
                 durationMs: 12000,
             });
         });

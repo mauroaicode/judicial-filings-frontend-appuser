@@ -10,7 +10,7 @@ import {
 } from '@app/core/models/process/process-export.model';
 import { NotificationService } from '@app/core/services/notification/notification.service';
 import { ProcessExportDownloadError, ProcessExportService } from '@app/core/services/process/process-export.service';
-import { toProcessExportFinishedEvent } from '@app/core/utils/process-export.util';
+import { resolveExportMessage, toProcessExportFinishedEvent } from '@app/core/utils/process-export.util';
 
 const POLL_INTERVAL_MS = 4000;
 const MAX_POLLS = 150;
@@ -107,7 +107,7 @@ export class ProcessExportTrackerService {
       this.pushToast({
         tone: 'info',
         title: this._transloco.translate('gestionProcesos.export.notReadyTitle'),
-        message: apiMessage || this._transloco.translate('gestionProcesos.export.notReady'),
+        message: resolveExportMessage(apiMessage, this._transloco.translate('gestionProcesos.export.notReady')),
         actionLabel: this._transloco.translate('gestionProcesos.export.rerunShort'),
         action: 'rerun',
         exportId,
@@ -120,7 +120,7 @@ export class ProcessExportTrackerService {
       this.pushToast({
         tone: 'error',
         title: this._transloco.translate('gestionProcesos.export.expiredTitle'),
-        message: apiMessage || this._transloco.translate('gestionProcesos.export.expired'),
+        message: resolveExportMessage(apiMessage, this._transloco.translate('gestionProcesos.export.expired')),
         actionLabel: this._transloco.translate('gestionProcesos.export.rerunShort'),
         action: 'rerun',
         exportId,
@@ -132,7 +132,7 @@ export class ProcessExportTrackerService {
     this.pushToast({
       tone: 'error',
       title: this._transloco.translate('gestionProcesos.export.downloadErrorTitle'),
-      message: apiMessage || this._transloco.translate('gestionProcesos.export.downloadError'),
+      message: resolveExportMessage(apiMessage, this._transloco.translate('gestionProcesos.export.downloadError')),
       durationMs: 8000,
     });
   }
@@ -146,16 +146,20 @@ export class ProcessExportTrackerService {
           this.pushToast({
             tone: 'info',
             title: this._transloco.translate('gestionProcesos.export.queuedTitle'),
-            message: response.message?.trim() || this._transloco.translate('gestionProcesos.export.queued'),
+            message: resolveExportMessage(
+              response.message,
+              this._transloco.translate('gestionProcesos.export.queued'),
+            ),
             durationMs: 6000,
           });
           resolve();
         },
         error: (error: { error?: { message?: string } }) => {
+          const fallback = this._transloco.translate('gestionProcesos.export.rerunError');
           this.pushToast({
             tone: 'error',
-            title: this._transloco.translate('gestionProcesos.export.rerunError'),
-            message: error.error?.message?.trim() || this._transloco.translate('gestionProcesos.export.rerunError'),
+            title: fallback,
+            message: resolveExportMessage(error.error?.message, fallback),
             durationMs: 8000,
           });
           resolve();
