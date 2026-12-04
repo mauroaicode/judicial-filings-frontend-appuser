@@ -239,6 +239,14 @@ export function toProcessExportFinishedEvent(item: AppUserProcessExport): AppUse
   };
 }
 
+export function resolveExportMessage(message: string | null | undefined, fallback: string): string {
+  const trimmed = typeof message === 'string' ? message.trim() : '';
+  if (!trimmed || /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/i.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 export function resolveExportFormat(
   format?: unknown,
   fileName?: string | null,

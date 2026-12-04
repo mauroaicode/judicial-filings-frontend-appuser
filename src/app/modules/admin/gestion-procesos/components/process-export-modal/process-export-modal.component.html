@@ -162,7 +162,7 @@
               <span class="loading loading-spinner loading-xs"></span>
               {{ 'gestionProcesos.export.submitting' | transloco }}
             } @else {
-              {{ 'gestionProcesos.export.submit' | transloco:{ format: (formatShortKey(selectedFormat()) | transloco) } }}
+              {{ submitKey(selectedFormat()) | transloco }}
             }
           </button>
         </div>
@@ -256,7 +256,7 @@
                     @if (downloadingId() === item.id) {
                       <span class="loading loading-spinner loading-xs"></span>
                     }
-                    {{ 'gestionProcesos.export.download' | transloco:{ format: (formatShortKey(itemFormat(item)) | transloco) } }}
+                    {{ downloadKey(itemFormat(item)) | transloco }}
                   </button>
                   <button
                     type="button"

@@ -4,6 +4,7 @@ import {
   filenameFromContentDisposition,
   parseProcessExportFinishedEvent,
   resolveExportFormat,
+  resolveExportMessage,
 } from './process-export.util';
 
 describe('process export payload', () => {
@@ -80,6 +81,11 @@ describe('process export payload', () => {
     expect(resolveExportFormat(undefined, 'procesos.pdf')).toBe('pdf');
     expect(resolveExportFormat(undefined, null, 'application/pdf')).toBe('pdf');
     expect(resolveExportFormat(undefined, 'procesos.xlsx')).toBe('xlsx');
+
+    expect(resolveExportMessage('process.export_queued', 'En cola')).toBe('En cola');
+    expect(resolveExportMessage('Supera el límite de 800 procesos.', 'Error')).toBe(
+      'Supera el límite de 800 procesos.',
+    );
   });
 
   it('resume los filtros activos y reconoce la notificación de fin', () => {
