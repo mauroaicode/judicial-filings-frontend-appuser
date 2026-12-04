@@ -37,6 +37,77 @@
     @if (tab() === 'config') {
       <form class="flex flex-col min-h-0" [formGroup]="form" (ngSubmit)="submit()" autocomplete="off">
         <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+          <section class="space-y-2.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-base-content/50">
+              {{ 'gestionProcesos.export.formatTitle' | transloco }}
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" [attr.aria-label]="'gestionProcesos.export.formatTitle' | transloco">
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="selectedFormat() === 'xlsx'"
+                class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer"
+                [class.border-primary]="selectedFormat() === 'xlsx'"
+                [class.bg-primary/5]="selectedFormat() === 'xlsx'"
+                [class.ring-1]="selectedFormat() === 'xlsx'"
+                [class.ring-primary/30]="selectedFormat() === 'xlsx'"
+                [class.border-base-200]="selectedFormat() !== 'xlsx'"
+                [class.bg-base-100]="selectedFormat() !== 'xlsx'"
+                [class.hover:border-base-300]="selectedFormat() !== 'xlsx'"
+                (click)="setFormat('xlsx')"
+              >
+                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-success/30 bg-success/10 text-success font-bold text-xs">
+                  XLSX
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-sm font-bold text-base-content leading-tight">
+                    {{ 'gestionProcesos.export.formats.xlsx.label' | transloco }}
+                  </span>
+                  <span class="block text-xs text-base-content/60 mt-1 leading-snug">
+                    {{ 'gestionProcesos.export.formats.xlsx.description' | transloco }}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="selectedFormat() === 'pdf'"
+                class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer"
+                [class.border-primary]="selectedFormat() === 'pdf'"
+                [class.bg-primary/5]="selectedFormat() === 'pdf'"
+                [class.ring-1]="selectedFormat() === 'pdf'"
+                [class.ring-primary/30]="selectedFormat() === 'pdf'"
+                [class.border-base-200]="selectedFormat() !== 'pdf'"
+                [class.bg-base-100]="selectedFormat() !== 'pdf'"
+                [class.hover:border-base-300]="selectedFormat() !== 'pdf'"
+                (click)="setFormat('pdf')"
+              >
+                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-error/30 bg-error/10 text-error font-bold text-xs">
+                  PDF
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-sm font-bold text-base-content leading-tight">
+                    {{ 'gestionProcesos.export.formats.pdf.label' | transloco }}
+                  </span>
+                  <span class="block text-xs text-base-content/60 mt-1 leading-snug">
+                    {{ 'gestionProcesos.export.formats.pdf.description' | transloco:{ limit: pdfProcessLimit } }}
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            @if (exceedsPdfLimit()) {
+              <div class="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-base-content leading-snug">
+                {{ 'gestionProcesos.export.pdfLimitWarning' | transloco:{ count: totalProcesses(), limit: pdfProcessLimit } }}
+              </div>
+            } @else if (selectedFormat() === 'pdf') {
+              <p class="text-xs text-base-content/65 leading-snug rounded-xl border border-base-200 bg-base-200/40 px-3.5 py-2.5">
+                {{ 'gestionProcesos.export.pdfScopeHint' | transloco:{ limit: pdfProcessLimit } }}
+              </p>
+            }
+          </section>
+
           <section>
             <p class="text-[11px] font-bold uppercase tracking-wider text-base-content/50 mb-2">
               {{ 'gestionProcesos.filters.title' | transloco }}
@@ -75,37 +146,6 @@
             </label>
           </section>
 
-          <section class="space-y-3">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-base-content/50">
-              {{ 'gestionProcesos.export.actionsTitle' | transloco }}
-            </p>
-            <label class="flex items-center justify-between gap-3 rounded-xl border border-base-200 bg-base-100 px-4 py-3">
-              <span class="text-sm font-medium text-base-content">{{ 'gestionProcesos.export.includeActions' | transloco }}</span>
-              <input type="checkbox" class="toggle toggle-primary" formControlName="include_actions" />
-            </label>
-
-            @if (includeActions()) {
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-control">
-                  <span class="label-standard pb-1">{{ 'gestionProcesos.export.actionsFrom' | transloco }}</span>
-                  <input type="date" class="input-standard input w-full" formControlName="actions_from" />
-                </label>
-                <label class="form-control">
-                  <span class="label-standard pb-1">{{ 'gestionProcesos.export.actionsTo' | transloco }}</span>
-                  <input type="date" class="input-standard input w-full" formControlName="actions_to" />
-                </label>
-              </div>
-              <p class="text-xs text-base-content/60 leading-relaxed">
-                {{ 'gestionProcesos.export.actionsHint' | transloco }}
-              </p>
-              @if (dateRangeInvalid()) {
-                <p class="text-xs font-medium text-error">
-                  {{ 'gestionProcesos.export.actionsRangeError' | transloco }}
-                </p>
-              }
-            }
-          </section>
-
           @if (submitError()) {
             <p class="text-sm font-medium text-error rounded-xl border border-error/30 bg-error/10 px-3 py-2">
               {{ submitError() }}
@@ -117,12 +157,12 @@
           <button type="button" class="btn btn-ghost rounded-xl normal-case font-bold text-base-content/70" (click)="close()">
             {{ 'gestionProcesos.export.cancel' | transloco }}
           </button>
-          <button type="submit" class="btn btn-primary rounded-xl normal-case font-bold" [disabled]="submitting() || dateRangeInvalid()">
+          <button type="submit" class="btn btn-primary rounded-xl normal-case font-bold" [disabled]="submitting()">
             @if (submitting()) {
               <span class="loading loading-spinner loading-xs"></span>
               {{ 'gestionProcesos.export.submitting' | transloco }}
             } @else {
-              {{ 'gestionProcesos.export.submit' | transloco }}
+              {{ 'gestionProcesos.export.submit' | transloco:{ format: (formatShortKey(selectedFormat()) | transloco) } }}
             }
           </button>
         </div>
@@ -159,9 +199,17 @@
               >
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <p class="text-sm font-bold text-base-content">{{ item.created_at || '–' }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="text-sm font-bold text-base-content">{{ item.created_at || '–' }}</p>
+                      <span
+                        class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                        [ngClass]="formatBadgeClass(itemFormat(item))"
+                      >
+                        {{ formatShortKey(itemFormat(item)) | transloco }}
+                      </span>
+                    </div>
                     <p class="text-xs text-base-content/60 mt-0.5">
-                      {{ 'gestionProcesos.export.counts' | transloco:{ processes: item.row_count || 0, actions: item.action_row_count || 0 } }}
+                      {{ 'gestionProcesos.export.counts' | transloco:{ processes: item.row_count || 0 } }}
                     </p>
                     @if (item.file_name) {
                       <p class="text-xs text-base-content/50 mt-1 truncate">{{ item.file_name }}</p>
@@ -193,7 +241,9 @@
                 <p class="text-xs text-base-content/70 leading-snug">{{ optionSummary(item) }}</p>
 
                 @if (item.status === 'failed' && item.error_message) {
-                  <p class="text-xs font-medium text-error">{{ item.error_message }}</p>
+                  <p class="text-xs font-medium text-error rounded-xl border border-error/25 bg-error/10 px-3 py-2 leading-snug">
+                    {{ item.error_message }}
+                  </p>
                 }
 
                 <div class="flex flex-wrap gap-2">
@@ -206,7 +256,7 @@
                     @if (downloadingId() === item.id) {
                       <span class="loading loading-spinner loading-xs"></span>
                     }
-                    {{ 'gestionProcesos.export.download' | transloco }}
+                    {{ 'gestionProcesos.export.download' | transloco:{ format: (formatShortKey(itemFormat(item)) | transloco) } }}
                   </button>
                   <button
                     type="button"

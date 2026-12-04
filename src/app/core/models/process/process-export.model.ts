@@ -1,5 +1,7 @@
 export type AppUserProcessExportStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
+export type AppUserProcessExportFormat = 'pdf' | 'xlsx';
+
 export type AppUserProcessStatus =
   | 'active'
   | 'inactive'
@@ -48,12 +50,10 @@ export interface AppUserProcessExportFilters {
 }
 
 export interface AppUserProcessExportOptions {
+  format?: AppUserProcessExportFormat;
   include_plaintiffs: boolean;
   include_defendants: boolean;
   include_other_subjects: boolean;
-  include_actions: boolean;
-  actions_from?: string;
-  actions_to?: string;
 }
 
 export type AppUserProcessExportPayload = AppUserProcessExportFilters & AppUserProcessExportOptions;
@@ -62,6 +62,7 @@ export interface AppUserProcessExport {
   id: string;
   organization_id: string;
   status: AppUserProcessExportStatus;
+  format: AppUserProcessExportFormat;
   filters: AppUserProcessExportPayload | null;
   row_count: number;
   action_row_count: number;
@@ -94,6 +95,7 @@ export interface AppUserProcessExportListResponse {
 export interface AppUserProcessExportFinishedEvent {
   export_id: string;
   status: AppUserProcessExportStatus;
+  format?: AppUserProcessExportFormat;
   row_count?: number;
   action_row_count?: number;
   downloadable?: boolean;
@@ -111,6 +113,7 @@ export interface ProcessExportToast {
   action?: 'download' | 'rerun';
   exportId?: string;
   fileName?: string | null;
+  format?: AppUserProcessExportFormat;
 }
 
 export interface ProcessExportFilterChip {
@@ -151,16 +154,10 @@ export interface ProcessExportFilterSource {
   include_plaintiffs?: boolean | null;
   include_defendants?: boolean | null;
   include_other_subjects?: boolean | null;
-  include_actions?: boolean | null;
-  actions_from?: string | null;
-  actions_to?: string | null;
 }
 
 export interface ProcessExportOptionState {
   include_plaintiffs: boolean;
   include_defendants: boolean;
   include_other_subjects: boolean;
-  include_actions: boolean;
-  actions_from?: string;
-  actions_to?: string;
 }

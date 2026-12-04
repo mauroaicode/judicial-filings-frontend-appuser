@@ -5,8 +5,9 @@ import { TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '@app/core/auth/auth.service';
 import { WebsocketService } from '@app/core/services/websocket/websocket.service';
 import { NotificationService } from '@app/core/services/notification/notification.service';
+import { AppUserProcessExportFormat } from '@app/core/models/process/process-export.model';
 import { ProcessExportTrackerService } from '@app/core/services/process/process-export-tracker.service';
-import { isProcessExportFinishedPayload } from '@app/core/utils/process-export.util';
+import { isProcessExportFinishedPayload, resolveExportFormat } from '@app/core/utils/process-export.util';
 
 interface Toast {
     id: string;
@@ -82,7 +83,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
                 actionLabel: toast.actionLabel,
                 durationMs: toast.durationMs,
                 onAction: toast.action && toast.exportId
-                    ? () => this._runExportAction(toast.action!, toast.exportId!, toast.fileName)
+                    ? () => this._runExportAction(toast.action!, toast.exportId!, toast.fileName, toast.format)
                     : undefined,
             });
         });
@@ -91,20 +92,31 @@ export class NotificationsComponent implements OnInit, OnDestroy {
             if (event.status !== 'completed' && event.status !== 'failed') return;
             if (!this._exportTracker.claimToast(event.export_id, event.status)) return;
 
+            const format = resolveExportFormat(event.format, event.file_name);
+            const formatLabel = this._transloco.translate(
+                format === 'pdf'
+                    ? 'gestionProcesos.export.formats.pdf.short'
+                    : 'gestionProcesos.export.formats.xlsx.short',
+            );
+
             if (event.status === 'completed') {
                 this._exportTracker.pushToast({
                     tone: 'success',
-                    title: this._transloco.translate('gestionProcesos.export.readyTitle'),
+                    title: this._transloco.translate('gestionProcesos.export.readyTitle', {
+                        format: formatLabel,
+                    }),
                     message: this._transloco.translate('gestionProcesos.export.ready', {
                         processes: event.row_count ?? 0,
-                        actions: event.action_row_count ?? 0,
                     }),
                     actionLabel: event.downloadable
-                        ? this._transloco.translate('gestionProcesos.export.download')
+                        ? this._transloco.translate('gestionProcesos.export.download', {
+                            format: formatLabel,
+                        })
                         : undefined,
                     action: event.downloadable ? 'download' : undefined,
                     exportId: event.export_id,
                     fileName: event.file_name,
+                    format,
                     durationMs: 15000,
                 });
                 return;
@@ -112,7 +124,9 @@ export class NotificationsComponent implements OnInit, OnDestroy {
 
             this._exportTracker.pushToast({
                 tone: 'error',
-                title: this._transloco.translate('gestionProcesos.export.failedTitle'),
+                title: this._transloco.translate('gestionProcesos.export.failedTitle', {
+                    format: formatLabel,
+                }),
                 message: event.error_message?.trim() || this._transloco.translate('gestionProcesos.export.failed'),
                 durationMs: 12000,
             });
@@ -229,9 +243,10 @@ export class NotificationsComponent implements OnInit, OnDestroy {
         action: 'download' | 'rerun',
         exportId: string,
         fileName?: string | null,
+        format?: AppUserProcessExportFormat,
     ): void {
         if (action === 'download') {
-            this._exportTracker.download(exportId, fileName);
+            this._exportTracker.download(exportId, fileName, format);
             return;
         }
         void this._exportTracker.rerun(exportId);

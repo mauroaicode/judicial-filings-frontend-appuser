@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   AppUserProcessExport,
   AppUserProcessExportFinishedEvent,
+  AppUserProcessExportFormat,
   AppUserProcessExportPayload,
   ProcessExportFilterChip,
   ProcessExportFilterSource,
@@ -71,29 +72,20 @@ const PRIVACY_VALUE_KEYS: Record<string, string> = {
   public: 'gestionProcesos.export.chips.privacyPublic',
 };
 
-export function isActionsDateRangeValid(from: string, to: string): boolean {
-  const start = from.trim();
-  const end = to.trim();
-  if (!start || !end) return true;
-  return start <= end;
-}
-
 export function buildProcessExportPayload(
   filters: ProcessExportFilterSource,
   options: {
+    format?: AppUserProcessExportFormat;
     include_plaintiffs: boolean;
     include_defendants: boolean;
     include_other_subjects: boolean;
-    include_actions: boolean;
-    actions_from: string;
-    actions_to: string;
   },
 ): AppUserProcessExportPayload {
   const payload: AppUserProcessExportPayload = {
+    format: options.format === 'pdf' ? 'pdf' : 'xlsx',
     include_plaintiffs: options.include_plaintiffs,
     include_defendants: options.include_defendants,
     include_other_subjects: options.include_other_subjects,
-    include_actions: options.include_actions,
   };
 
   for (const key of STRING_FILTER_KEYS) {
@@ -108,13 +100,6 @@ export function buildProcessExportPayload(
     const value = filters[key];
     if (typeof value !== 'boolean') continue;
     payload[key] = value;
-  }
-
-  if (options.include_actions) {
-    const from = options.actions_from.trim();
-    const to = options.actions_to.trim();
-    if (from) payload.actions_from = from;
-    if (to) payload.actions_to = to;
   }
 
   return payload;
@@ -198,9 +183,6 @@ export function readExportOptions(
     include_plaintiffs: readBoolean(source.include_plaintiffs, true),
     include_defendants: readBoolean(source.include_defendants, true),
     include_other_subjects: readBoolean(source.include_other_subjects, true),
-    include_actions: readBoolean(source.include_actions, false),
-    actions_from: readOptionalString(source.actions_from),
-    actions_to: readOptionalString(source.actions_to),
   };
 }
 
@@ -228,14 +210,17 @@ export function parseProcessExportFinishedEvent(payload: unknown): AppUserProces
   const status = source['status'];
   if (!exportId || !isExportStatus(status)) return null;
 
+  const fileName = readNullableString(source['file_name']);
+
   return {
     export_id: exportId,
     status,
+    format: resolveExportFormat(source['format'], fileName),
     row_count: readOptionalNumber(source['row_count']),
     action_row_count: readOptionalNumber(source['action_row_count']),
     downloadable: source['downloadable'] === true,
     download_url: readNullableString(source['download_url']),
-    file_name: readNullableString(source['file_name']),
+    file_name: fileName,
     error_message: readNullableString(source['error_message']),
   };
 }
@@ -244,6 +229,7 @@ export function toProcessExportFinishedEvent(item: AppUserProcessExport): AppUse
   return {
     export_id: item.id,
     status: item.status,
+    format: resolveExportFormat(item.format, item.file_name),
     row_count: item.row_count,
     action_row_count: item.action_row_count,
     downloadable: item.downloadable,
@@ -253,27 +239,47 @@ export function toProcessExportFinishedEvent(item: AppUserProcessExport): AppUse
   };
 }
 
-export function filenameFromContentDisposition(header: string | null): string | null {
+export function resolveExportFormat(
+  format?: unknown,
+  fileName?: string | null,
+  mimeType?: string | null,
+): AppUserProcessExportFormat {
+  if (format === 'pdf' || format === 'xlsx') return format;
+  if (typeof fileName === 'string' && /\.pdf$/i.test(fileName.trim())) return 'pdf';
+  if (typeof mimeType === 'string' && mimeType.toLowerCase().includes('pdf')) return 'pdf';
+  return 'xlsx';
+}
+
+export function filenameFromContentDisposition(
+  header: string | null,
+  fallbackFormat: AppUserProcessExportFormat = 'xlsx',
+): string | null {
   if (!header) return null;
 
   const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
   if (utf8Match?.[1]) {
     try {
-      return sanitizeXlsxName(decodeURIComponent(utf8Match[1].trim()));
+      return sanitizeExportFilename(decodeURIComponent(utf8Match[1].trim()), fallbackFormat);
     } catch {
-      return sanitizeXlsxName(utf8Match[1].trim());
+      return sanitizeExportFilename(utf8Match[1].trim(), fallbackFormat);
     }
   }
 
   const plainMatch = /filename="?([^";]+)"?/i.exec(header);
-  return sanitizeXlsxName(plainMatch?.[1] ?? '');
+  return sanitizeExportFilename(plainMatch?.[1] ?? '', fallbackFormat);
 }
 
-export function saveAuthenticatedDownload(blob: Blob, filename: string): void {
+export function saveAuthenticatedDownload(
+  blob: Blob,
+  filename: string,
+  format?: AppUserProcessExportFormat,
+): void {
+  const resolvedFormat = resolveExportFormat(format, filename, blob.type);
+  const defaultName = resolvedFormat === 'pdf' ? 'procesos.pdf' : 'procesos.xlsx';
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  anchor.download = filename.trim() || 'procesos.xlsx';
+  anchor.download = filename.trim() || defaultName;
   anchor.rel = 'noopener';
   document.body.appendChild(anchor);
   anchor.click();
@@ -384,14 +390,18 @@ function readOptionalNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-function sanitizeXlsxName(raw: string): string | null {
+function sanitizeExportFilename(
+  raw: string,
+  fallbackFormat: AppUserProcessExportFormat = 'xlsx',
+): string | null {
   const cleaned = raw
     .replace(/[/\\]/g, '')
     .replace(/[\u0000-\u001f]/g, '')
     .replace(/^["']|["']$/g, '')
     .trim();
   if (!cleaned) return null;
-  return /\.xlsx$/i.test(cleaned) ? cleaned : `${cleaned}.xlsx`;
+  if (/\.(pdf|xlsx)$/i.test(cleaned)) return cleaned;
+  return `${cleaned}.${fallbackFormat}`;
 }
 
 async function readBlobMessage(blob: Blob): Promise<string> {
