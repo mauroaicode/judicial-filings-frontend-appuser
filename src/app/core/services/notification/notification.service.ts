@@ -154,6 +154,7 @@ export class NotificationService {
                 task_id: payload.task_id || payload.data?.task_id,
                 digest_id: payload.digest_id || payload.data?.digest_id,
                 export_id: payload.export_id || payload.data?.export_id,
+                format: payload.format ?? payload.data?.format,
                 row_count: payload.row_count ?? payload.data?.row_count,
                 action_row_count: payload.action_row_count ?? payload.data?.action_row_count,
                 downloadable: payload.downloadable ?? payload.data?.downloadable,

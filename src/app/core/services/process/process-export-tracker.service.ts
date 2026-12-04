@@ -5,6 +5,7 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import {
   AppUserProcessExportFinishedEvent,
+  AppUserProcessExportFormat,
   ProcessExportToast,
 } from '@app/core/models/process/process-export.model';
 import { NotificationService } from '@app/core/services/notification/notification.service';
@@ -92,8 +93,8 @@ export class ProcessExportTrackerService {
     return true;
   }
 
-  download(exportId: string, fileName?: string | null): void {
-    void this._api.downloadFile(exportId, fileName).catch((error: unknown) => {
+  download(exportId: string, fileName?: string | null, format?: AppUserProcessExportFormat): void {
+    void this._api.downloadFile(exportId, fileName, format).catch((error: unknown) => {
       this.notifyDownloadFailure(error, exportId);
     });
   }

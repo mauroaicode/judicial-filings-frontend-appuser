@@ -15,15 +15,21 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { finalize } from 'rxjs/operators';
 import { ProcessFilter } from '@app/core/models/process/process.model';
-import { AppUserProcessExport, ProcessExportFilterChip } from '@app/core/models/process/process-export.model';
+import {
+  AppUserProcessExport,
+  AppUserProcessExportFormat,
+  ProcessExportFilterChip,
+} from '@app/core/models/process/process-export.model';
 import { ProcessExportService } from '@app/core/services/process/process-export.service';
 import { ProcessExportTrackerService } from '@app/core/services/process/process-export-tracker.service';
 import {
   buildProcessExportPayload,
   describeProcessExportFilters,
-  isActionsDateRangeValid,
   readExportOptions,
+  resolveExportFormat,
 } from '@app/core/utils/process-export.util';
+
+const PDF_PROCESS_LIMIT = 800;
 
 @Component({
   selector: 'app-process-export-modal',
@@ -44,16 +50,16 @@ export class ProcessExportModalComponent {
   readonly open = input(false);
   readonly initialTab = input<'config' | 'history'>('config');
   readonly filters = input<ProcessFilter>({});
+  readonly totalProcesses = input<number | null>(null);
   readonly highlightId = input<string | null>(null);
   readonly requestId = input(0);
   readonly closed = output<void>();
 
+  readonly pdfProcessLimit = PDF_PROCESS_LIMIT;
   readonly tab = signal<'config' | 'history'>('config');
+  readonly selectedFormat = signal<AppUserProcessExportFormat>('xlsx');
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
-  readonly includeActions = signal(false);
-  readonly actionsFrom = signal('');
-  readonly actionsTo = signal('');
   readonly items = signal<AppUserProcessExport[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal(false);
@@ -62,18 +68,16 @@ export class ProcessExportModalComponent {
   readonly rerunningId = signal<string | null>(null);
 
   readonly form = this._fb.nonNullable.group({
+    format: 'xlsx' as AppUserProcessExportFormat,
     include_plaintiffs: true,
     include_defendants: true,
     include_other_subjects: true,
-    include_actions: false,
-    actions_from: '',
-    actions_to: '',
   });
 
   readonly filterChips = computed(() => describeProcessExportFilters(this.filters()));
-  readonly dateRangeInvalid = computed(() => {
-    if (!this.includeActions()) return false;
-    return !isActionsDateRangeValid(this.actionsFrom(), this.actionsTo());
+  readonly exceedsPdfLimit = computed(() => {
+    const total = this.totalProcesses();
+    return this.selectedFormat() === 'pdf' && typeof total === 'number' && total > this.pdfProcessLimit;
   });
 
   constructor() {
@@ -97,16 +101,6 @@ export class ProcessExportModalComponent {
         this.loadHistory(this._page());
       }
     });
-
-    this.form.controls.include_actions.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
-      this.includeActions.set(value);
-    });
-    this.form.controls.actions_from.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
-      this.actionsFrom.set(value);
-    });
-    this.form.controls.actions_to.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
-      this.actionsTo.set(value);
-    });
   }
 
   close(): void {
@@ -118,8 +112,14 @@ export class ProcessExportModalComponent {
     if (tab === 'history') this.loadHistory(1);
   }
 
+  setFormat(format: AppUserProcessExportFormat): void {
+    this.selectedFormat.set(format);
+    this.form.controls.format.setValue(format);
+    this.submitError.set(null);
+  }
+
   submit(): void {
-    if (this.submitting() || this.dateRangeInvalid()) return;
+    if (this.submitting()) return;
 
     const value = this.form.getRawValue();
     const payload = buildProcessExportPayload(this.filters(), value);
@@ -153,7 +153,7 @@ export class ProcessExportModalComponent {
     this.loadError.set(false);
 
     this._api
-      .list(page, 8)
+      .list(page, 15)
       .pipe(
         finalize(() => {
           if (request === this._historyRequest) this.loading.set(false);
@@ -183,7 +183,7 @@ export class ProcessExportModalComponent {
     if (!item.downloadable || this.downloadingId()) return;
     this.downloadingId.set(item.id);
     try {
-      await this._api.downloadFile(item.id, item.file_name);
+      await this._api.downloadFile(item.id, item.file_name, this.itemFormat(item));
     } catch (error) {
       this._tracker.notifyDownloadFailure(error, item.id);
     } finally {
@@ -199,6 +199,22 @@ export class ProcessExportModalComponent {
     } finally {
       this.rerunningId.set(null);
     }
+  }
+
+  itemFormat(item: AppUserProcessExport): AppUserProcessExportFormat {
+    return resolveExportFormat(item.format, item.file_name);
+  }
+
+  formatShortKey(format: AppUserProcessExportFormat): string {
+    return format === 'pdf'
+      ? 'gestionProcesos.export.formats.pdf.short'
+      : 'gestionProcesos.export.formats.xlsx.short';
+  }
+
+  formatBadgeClass(format: AppUserProcessExportFormat): string {
+    return format === 'pdf'
+      ? 'border-error/30 bg-error/10 text-error'
+      : 'border-success/30 bg-success/10 text-success';
   }
 
   statusKey(status: AppUserProcessExport['status']): string {
@@ -235,38 +251,17 @@ export class ProcessExportModalComponent {
         })
       : this._transloco.translate('gestionProcesos.export.optionsSummary.noSubjects');
 
-    let actionsText = this._transloco.translate('gestionProcesos.export.optionsSummary.withoutActions');
-    if (options.include_actions) {
-      if (options.actions_from && options.actions_to) {
-        actionsText = this._transloco.translate('gestionProcesos.export.optionsSummary.withActionsRange', {
-          from: options.actions_from,
-          to: options.actions_to,
-        });
-      } else if (options.actions_from) {
-        actionsText = this._transloco.translate('gestionProcesos.export.optionsSummary.withActionsFrom', {
-          from: options.actions_from,
-        });
-      } else if (options.actions_to) {
-        actionsText = this._transloco.translate('gestionProcesos.export.optionsSummary.withActionsTo', {
-          to: options.actions_to,
-        });
-      } else {
-        actionsText = this._transloco.translate('gestionProcesos.export.optionsSummary.withActions');
-      }
-    }
-
-    return `${subjectText}. ${actionsText}.`;
+    return `${subjectText}.`;
   }
 
   private _resetForm(): void {
     this.submitError.set(null);
+    this.selectedFormat.set('xlsx');
     this.form.reset({
+      format: 'xlsx',
       include_plaintiffs: true,
       include_defendants: true,
       include_other_subjects: true,
-      include_actions: false,
-      actions_from: '',
-      actions_to: '',
     });
   }
 

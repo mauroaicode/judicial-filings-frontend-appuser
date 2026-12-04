@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '@app/core/config/environment.config';
 import {
+  AppUserProcessExportFormat,
   AppUserProcessExportListResponse,
   AppUserProcessExportPayload,
   AppUserProcessExportResponse,
@@ -10,6 +11,7 @@ import {
 import {
   filenameFromContentDisposition,
   readExportDownloadError,
+  resolveExportFormat,
   saveAuthenticatedDownload,
 } from '@app/core/utils/process-export.util';
 
@@ -34,7 +36,7 @@ export class ProcessExportService {
     return this._http.post<AppUserProcessExportResponse>(url, payload);
   }
 
-  list(page = 1, perPage = 10) {
+  list(page = 1, perPage = 15) {
     const url = `${environment.apiBaseUrl}/processes/exports`;
     return this._http.get<AppUserProcessExportListResponse>(url, {
       params: {
@@ -58,21 +60,31 @@ export class ProcessExportService {
    * El archivo se pide con el cliente autenticado. No sirve un enlace directo:
    * el endpoint exige `Authorization: Bearer`.
    */
-  download(exportId: string) {
+  download(exportId: string, format?: AppUserProcessExportFormat) {
     const url = `${environment.apiBaseUrl}/processes/exports/${exportId}/download`;
+    const accept =
+      format === 'pdf'
+        ? 'application/pdf'
+        : format === 'xlsx'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream';
     return this._http.get(url, {
       headers: new HttpHeaders({
-        Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        Accept: accept,
       }),
       responseType: 'blob',
       observe: 'response',
     });
   }
 
-  async downloadFile(exportId: string, fileName?: string | null): Promise<void> {
+  async downloadFile(
+    exportId: string,
+    fileName?: string | null,
+    format?: AppUserProcessExportFormat,
+  ): Promise<void> {
     let response: HttpResponse<Blob>;
     try {
-      response = await firstValueFrom(this.download(exportId));
+      response = await firstValueFrom(this.download(exportId, format));
     } catch (error) {
       const parsed = await readExportDownloadError(error);
       throw new ProcessExportDownloadError(parsed.status, parsed.message);
@@ -84,9 +96,14 @@ export class ProcessExportService {
       throw new ProcessExportDownloadError(0, message);
     }
 
-    const headerName = filenameFromContentDisposition(response.headers.get('Content-Disposition'));
-    const resolvedName = fileName?.trim() || headerName || 'procesos.xlsx';
-    saveAuthenticatedDownload(blob, resolvedName);
+    const resolvedFormat = resolveExportFormat(format, fileName, blob.type);
+    const headerName = filenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+      resolvedFormat,
+    );
+    const defaultName = resolvedFormat === 'pdf' ? 'procesos.pdf' : 'procesos.xlsx';
+    const resolvedName = fileName?.trim() || headerName || defaultName;
+    saveAuthenticatedDownload(blob, resolvedName, resolvedFormat);
   }
 }
 

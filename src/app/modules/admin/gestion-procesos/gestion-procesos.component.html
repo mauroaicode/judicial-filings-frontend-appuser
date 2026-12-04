@@ -153,6 +153,7 @@
     [open]="exportModalOpen()"
     [initialTab]="exportModalTab()"
     [filters]="exportFilters()"
+    [totalProcesses]="pagination()?.total ?? null"
     [highlightId]="exportHighlightId()"
     [requestId]="exportRequestId()"
     (closed)="closeExportModal()"

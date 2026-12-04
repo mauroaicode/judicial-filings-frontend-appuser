@@ -504,12 +504,27 @@
       "error": "No se pudo eliminar. Intente de nuevo."
     },
     "export": {
-      "button": "Exportar Excel",
+      "button": "Exportar",
       "historyButton": "Historial",
-      "generating": "Generando Excel…",
-      "title": "Exportar procesos a Excel",
-      "subtitle": "Se usarán los filtros que tienes aplicados en este momento.",
-      "historySubtitle": "Archivos generados para tu organización. Los Excel disponibles se conservan 24 horas.",
+      "generating": "Generando…",
+      "title": "Exportar procesos",
+      "subtitle": "Elige el formato y las columnas de sujetos. Se usarán los filtros activos de la tabla.",
+      "historySubtitle": "Archivos generados para tu organización. Los archivos disponibles se conservan 24 horas.",
+      "formatTitle": "Formato del archivo",
+      "formats": {
+        "xlsx": {
+          "short": "Excel",
+          "label": "Excel (.xlsx)",
+          "description": "Listado completo en hoja de cálculo, sin límite de procesos."
+        },
+        "pdf": {
+          "short": "PDF",
+          "label": "PDF (.pdf)",
+          "description": "Reporte del listado con resumen de semáforo y filtros (máx. {{limit}} procesos)."
+        }
+      },
+      "pdfScopeHint": "El PDF exporta únicamente el listado filtrado de la tabla con encabezado, resumen del semáforo y filtros aplicados (máx. {{limit}} procesos). No incluye histórico de actuaciones.",
+      "pdfLimitWarning": "El filtro actual arroja {{count}} procesos y supera el límite de {{limit}} para PDF. Aplica filtros más específicos o selecciona Excel.",
       "tabs": {
         "config": "Nueva exportación",
         "history": "Historial"
@@ -520,26 +535,20 @@
       "includePlaintiffs": "Incluir demandantes",
       "includeDefendants": "Incluir demandados",
       "includeOtherSubjects": "Incluir otros sujetos",
-      "actionsTitle": "Actuaciones",
-      "includeActions": "Incluir hoja de actuaciones",
-      "actionsFrom": "Actuaciones desde",
-      "actionsTo": "Actuaciones hasta",
-      "actionsHint": "Si tienes muchos procesos, filtrar por rango de fechas agiliza la generación (máximo 100.000 actuaciones por archivo).",
-      "actionsRangeError": "La fecha inicial de actuaciones no puede ser posterior a la fecha final.",
-      "submit": "Generar Excel",
+      "submit": "Generar {{format}}",
       "submitting": "Enviando…",
       "cancel": "Cancelar",
       "queuedTitle": "Exportación en cola",
       "queued": "El archivo se está generando en segundo plano. Te avisaremos cuando esté listo.",
-      "readyTitle": "Excel listo",
-      "ready": "La exportación terminó ({{processes}} procesos, {{actions}} actuaciones).",
-      "failedTitle": "No se pudo generar el Excel",
+      "readyTitle": "{{format}} listo",
+      "ready": "La exportación terminó ({{processes}} procesos).",
+      "failedTitle": "No se pudo generar el {{format}}",
       "failed": "Ocurrió un error al generar el archivo.",
-      "download": "Descargar Excel",
+      "download": "Descargar {{format}}",
       "notReadyTitle": "El archivo aún no está listo",
       "notReady": "La exportación sigue en proceso. Espera un momento o vuelve a generarla.",
       "expiredTitle": "El archivo ya no está disponible",
-      "expired": "El Excel se elimina a las 24 horas. Puedes generarlo de nuevo con los mismos filtros.",
+      "expired": "El archivo se elimina a las 24 horas. Puedes generarlo de nuevo con los mismos filtros.",
       "downloadErrorTitle": "No se pudo descargar",
       "downloadError": "No se pudo descargar el archivo. Intenta de nuevo.",
       "rerun": "Volver a generar",
@@ -550,7 +559,7 @@
       "error": "No se pudo cargar el historial. Intenta de nuevo.",
       "retry": "Reintentar",
       "submitError": "No se pudo encolar la exportación. Intenta de nuevo.",
-      "counts": "{{processes}} procesos · {{actions}} actuaciones",
+      "counts": "{{processes}} procesos",
       "status": {
         "pending": "En cola",
         "processing": "Generando",
@@ -562,12 +571,7 @@
         "plaintiffs": "demandantes",
         "defendants": "demandados",
         "others": "otros sujetos",
-        "noSubjects": "Sin columnas de sujetos",
-        "withActions": "Con actuaciones",
-        "withActionsRange": "Actuaciones {{from}} – {{to}}",
-        "withActionsFrom": "Actuaciones desde {{from}}",
-        "withActionsTo": "Actuaciones hasta {{to}}",
-        "withoutActions": "Sin hoja de actuaciones"
+        "noSubjects": "Sin columnas de sujetos"
       },
       "chips": {
         "processNumber": "Radicado",
