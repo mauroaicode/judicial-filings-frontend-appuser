@@ -40,13 +40,14 @@ export const DEFAULT_NAVIGATION: NavigationItem[] = [
     icon: 'court-directory',
     link: '/directorio-despachos',
   },
-  {
-    id: 'historial-importaciones',
-    title: 'navigation.importHistory',
-    type: 'basic',
-    icon: 'import-history',
-    link: '/historial-importaciones',
-  },
+  // Historial de Importaciones (commented - not deleted, may be needed later)
+  // {
+  //   id: 'historial-importaciones',
+  //   title: 'navigation.importHistory',
+  //   type: 'basic',
+  //   icon: 'import-history',
+  //   link: '/historial-importaciones',
+  // },
   {
     id: 'config',
     title: 'header.settings',

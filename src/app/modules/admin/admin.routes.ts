@@ -33,10 +33,16 @@ export default [
     loadChildren: () =>
       import('./directorio-despachos/directorio-despachos.routes').then((m) => m.default),
   },
+  // Historial de Importaciones (commented - not deleted, may be needed later)
+  // {
+  //   path: 'historial-importaciones',
+  //   loadChildren: () =>
+  //     import('./historial-importaciones/historial-importaciones.routes').then((m) => m.default),
+  // },
   {
     path: 'historial-importaciones',
-    loadChildren: () =>
-      import('./historial-importaciones/historial-importaciones.routes').then((m) => m.default),
+    redirectTo: '/gestion-procesos',
+    pathMatch: 'prefix',
   },
   {
     path: 'perfil',
