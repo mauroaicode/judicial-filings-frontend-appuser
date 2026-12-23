@@ -17,11 +17,12 @@ import { ProcessNumberPipe } from '@app/shared/pipes/process-number.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, Subject as RxSubject } from 'rxjs';
-import { catchError, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs/operators';
+import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
 import { ProcessService } from '@app/core/services/process/process.service';
 import {
   ProcessDetail,
   ProcessDetailInstance,
+  ProcessDetailResponse,
   Subject,
   Action,
   ActionDocument,
@@ -53,7 +54,10 @@ import { NotificationService } from '@app/core/services/notification/notificatio
 import { getSemaphorePauseMessage, isSemaphorePaused } from '@app/core/utils/process-semaphore.util';
 import { isPausedProcessStatusLabel, isProcessPaused } from '@app/core/utils/process-paused.util';
 import { parseFilingNumber } from '@app/core/utils/filing-number.util';
-import { CourtDirectoryEntry } from '@app/core/models/court-directory/court-directory.model';
+import {
+  CourtDirectoryEntry,
+  normalizeProcessCourtDirectory,
+} from '@app/core/models/court-directory/court-directory.model';
 import { CourtDirectoryService } from '@app/core/services/court-directory/court-directory.service';
 
 const DETAIL_HEADER_SCROLL_THRESHOLD = 80;
@@ -98,6 +102,7 @@ export class ProcessDetailComponent {
   private _transloco = inject(TranslocoService);
   private _courtDirectory = inject(CourtDirectoryService);
   private readonly _deskCode$ = new RxSubject<string | null>();
+  private _lastFallbackDeskCode: string | null = null;
 
   // AI Permission State
   public isAiEnabled = this._aiCoreService.isAiEnabled;
@@ -156,6 +161,12 @@ export class ProcessDetailComponent {
   public copiedMessage = signal<string | null>(null);
   /** Primeros 12 dígitos del radicado, solo si tiene 23 dígitos. */
   public filingParts = computed(() => parseFilingNumber(this.process()?.process_number));
+  /** Código de despacho resuelto por el backend (`court_directory.desk_code`), si viene presente. */
+  public courtDeskCode = signal<string | null>(null);
+  /** Código de despacho efectivo: prioriza el resuelto por el backend sobre el prefijo del radicado. */
+  public effectiveCourtDeskCode = computed(
+    () => this.courtDeskCode() ?? this.filingParts()?.deskCode ?? null,
+  );
   public courtEmails = signal<CourtDirectoryEntry[]>([]);
   public courtEmailsLoading = signal(false);
   public courtEmailsError = signal(false);
@@ -230,14 +241,8 @@ export class ProcessDetailComponent {
   constructor() {
     this._deskCode$
       .pipe(
-        distinctUntilChanged(),
         switchMap((code) => {
           if (!code) {
-            this.courtEmails.set([]);
-            this.courtEmailsLoading.set(false);
-            this.courtEmailsError.set(false);
-            this.courtEmailsInvalid.set(false);
-            this.courtEmailsResolved.set(false);
             return EMPTY;
           }
 
@@ -268,11 +273,6 @@ export class ProcessDetailComponent {
         takeUntilDestroyed(this._destroyRef),
       )
       .subscribe();
-
-    effect(() => {
-      const code = this.filingParts()?.deskCode ?? null;
-      queueMicrotask(() => this._deskCode$.next(code));
-    });
 
     // Store reference to formatDate method for use in render functions
     const formatDateFn = (value: string | null | undefined): string => {
@@ -620,6 +620,7 @@ export class ProcessDetailComponent {
     this.process.set(null);
     this.processInstances.set([]);
     this.subjects.set([]);
+    this.resetCourtDirectoryState();
     this.actions.set([]);
     this.actionsPagination.set(null);
     this.loading.set(true);
@@ -630,6 +631,7 @@ export class ProcessDetailComponent {
         this.process.set(response.process);
         // Guardar el status_label inicial para el badge
         this.initialStatusLabel.set(response.process.status_label);
+        this.applyProcessCourtDirectory(response);
         this.subjects.set(response.subjects);
         if (response.process.has_multiple_instances) {
           this.loadProcessInstances(response.process.id);
@@ -644,6 +646,52 @@ export class ProcessDetailComponent {
         this.loading.set(false);
       },
     });
+  }
+
+  private resetCourtDirectoryState(): void {
+    this._lastFallbackDeskCode = null;
+    this._deskCode$.next(null);
+    this.courtDeskCode.set(null);
+    this.courtEmails.set([]);
+    this.courtEmailsLoading.set(false);
+    this.courtEmailsError.set(false);
+    this.courtEmailsInvalid.set(false);
+    this.courtEmailsResolved.set(false);
+  }
+
+  private applyProcessCourtDirectory(response: ProcessDetailResponse): void {
+    if (response.court_directory != null) {
+      const courtDirectory = normalizeProcessCourtDirectory(response.court_directory);
+      this._lastFallbackDeskCode = null;
+      this._deskCode$.next(null);
+      this.courtDeskCode.set(courtDirectory.desk_code);
+      this.courtEmails.set(courtDirectory.entries);
+      this.courtEmailsLoading.set(false);
+      this.courtEmailsError.set(false);
+      this.courtEmailsInvalid.set(false);
+      this.courtEmailsResolved.set(true);
+      return;
+    }
+
+    const fallbackCode = parseFilingNumber(response.process.process_number)?.deskCode ?? null;
+    this.courtDeskCode.set(null);
+    if (!fallbackCode) {
+      this._lastFallbackDeskCode = null;
+      this._deskCode$.next(null);
+      this.courtEmails.set([]);
+      this.courtEmailsLoading.set(false);
+      this.courtEmailsError.set(false);
+      this.courtEmailsInvalid.set(false);
+      this.courtEmailsResolved.set(false);
+      return;
+    }
+
+    if (fallbackCode === this._lastFallbackDeskCode && this.courtEmailsResolved()) {
+      return;
+    }
+
+    this._lastFallbackDeskCode = fallbackCode;
+    this._deskCode$.next(fallbackCode);
   }
 
   loadProcessInstances(processId: string): void {
@@ -732,6 +780,7 @@ export class ProcessDetailComponent {
           current ? { ...current, ...response.process } : response.process
         );
         this.initialStatusLabel.set(response.process.status_label);
+        this.applyProcessCourtDirectory(response);
       },
       error: (error) => {
         console.error('Error refreshing process detail:', error);

@@ -1,3 +1,5 @@
+import { ProcessCourtDirectory } from '@app/core/models/court-directory/court-directory.model';
+
 /**
  * Process Instance - Una instancia dentro de un proceso (mismo radicado, otro despacho)
  */
@@ -297,6 +299,7 @@ export interface Subject {
 export interface ProcessDetailResponse {
   process: ProcessDetail;
   subjects: Subject[];
+  court_directory?: ProcessCourtDirectory | null;
 }
 
 /**
