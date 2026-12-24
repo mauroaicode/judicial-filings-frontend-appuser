@@ -16,8 +16,11 @@ class DrawerTestLoader implements TranslocoLoader {
         emailSection: 'Correo electrónico',
         copyEmail: 'Copiar correo',
         copyCode: 'Copiar código',
-        deskCode: 'Código de despacho',
-        deskExplainer: 'Estructura del radicado',
+        deskCode: 'Código del despacho',
+        currentDeskCode: 'Código del despacho actual',
+        deskExplainer: 'Esos primeros 12 dígitos identifican al juzgado. Son el código del despacho.',
+        deskExplainerOverridden:
+          'Este proceso cambió de despacho. El código superior corresponde al despacho actual; los primeros 12 dígitos del radicado corresponden al despacho de origen.',
         notInDirectory: 'No registrado en directorio',
         noDeskCode: 'Sin código de despacho',
         error: 'Error cargando directorio',
@@ -30,6 +33,7 @@ class DrawerTestLoader implements TranslocoLoader {
         accountType: 'Tipo de cuenta',
         segments: {
           desk: 'Despacho',
+          originDesk: 'Despacho de origen',
           year: 'Año',
           consecutive: 'Consecutivo',
           instance: 'Instancia',
@@ -83,7 +87,17 @@ describe('CourtDirectoryDrawerComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.isDeskCodeOverridden()).toBeTrue();
+    expect(element.querySelector('.drawer-code-line .drawer-kicker')?.textContent?.trim()).toBe(
+      'Código del despacho actual',
+    );
     expect(element.querySelector('.drawer-code')?.textContent?.trim()).toBe('760014303001');
+    expect(element.querySelector('.drawer-code-block .drawer-hint')?.textContent?.trim()).toBe(
+      'Este proceso cambió de despacho. El código superior corresponde al despacho actual; los primeros 12 dígitos del radicado corresponden al despacho de origen.',
+    );
+    expect(element.querySelector('.drawer-segments span')?.textContent?.trim()).toContain(
+      'Despacho de origen',
+    );
     expect(element.querySelector('.drawer-email')?.textContent?.trim()).toBe(
       'j01ejecmcali@cendoj.ramajudicial.gov.co',
     );
@@ -98,7 +112,7 @@ describe('CourtDirectoryDrawerComponent', () => {
     expect(copiedCodes).toEqual(['760014303001']);
   });
 
-  it('falls back to filing.deskCode when resolvedDeskCode is null', () => {
+  it('keeps default labels and falls back to filing.deskCode when not overridden', () => {
     const fixture = TestBed.createComponent(CourtDirectoryDrawerComponent);
     const filing = parseFilingNumber('76001400300120240012300');
 
@@ -109,6 +123,27 @@ describe('CourtDirectoryDrawerComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.isDeskCodeOverridden()).toBeFalse();
+    expect(element.querySelector('.drawer-code-line .drawer-kicker')?.textContent?.trim()).toBe(
+      'Código del despacho',
+    );
     expect(element.querySelector('.drawer-code')?.textContent?.trim()).toBe('760014003001');
+    expect(element.querySelector('.drawer-code-block .drawer-hint')?.textContent?.trim()).toBe(
+      'Esos primeros 12 dígitos identifican al juzgado. Son el código del despacho.',
+    );
+    expect(element.querySelector('.drawer-segments span')?.textContent?.trim()).toContain(
+      'Despacho',
+    );
+    expect(element.querySelector('.drawer-segments span')?.textContent?.trim()).not.toContain(
+      'Despacho de origen',
+    );
+
+    // Also false when resolvedDeskCode matches filing.deskCode
+    fixture.componentRef.setInput('resolvedDeskCode', '760014003001');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isDeskCodeOverridden()).toBeFalse();
+    expect(element.querySelector('.drawer-code-line .drawer-kicker')?.textContent?.trim()).toBe(
+      'Código del despacho',
+    );
   });
 });
